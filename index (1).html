@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>David Odds Hub — Free Betting Odds</title>
+  <style>
+    :root{--bg:#0b0b0d;--card:#16161a;--muted:#e0ddd4;--accent:#ffce3a;--glass:rgba(255,255,255,0.08)}
+    html,body{height:100%;margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{background:linear-gradient(180deg,#080810 0%, #0e0e15 40%, #1a1a22 100%);color:#e6eef6;display:flex;align-items:flex-start;justify-content:center;padding:28px}
+    .container{width:100%;max-width:980px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(2,6,23,0.6);margin-bottom:12px}
+    form{display:grid;grid-template-columns:1fr 120px 100px 100px;gap:8px}
+    input,select{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:10px;border-radius:8px;color:inherit}
+    button{background:linear-gradient(90deg,#fff2b0 0%, #ffdd66 25%, #f5c242 50%, #e0a830 75%, #b8831e 100%);border:none;padding:10px 14px;border-radius:12px;color:#2b1e00;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(255,215,90,0.45);transition:0.25s ease-in-out}
+    .list{margin-top:12px}
+    .row{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);margin-bottom:8px}
+    .meta{font-size:13px;color:var(--muted)}
+    .actions{display:flex;gap:8px}
+    .small{font-size:12px;padding:6px 8px;border-radius:6px}
+    .export{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    footer{margin-top:12px;color:var(--muted);font-size:12px}
+    @media(max-width:720px){form{grid-template-columns:1fr 1fr} .actions{flex-wrap:wrap}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>David Odds Hub</h1>
+        <p class="lead">Post betting odds, include affiliate links, and start earning. Data is saved locally — export to backup.</p>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:12px;color:var(--muted)">Affiliate: <strong id="affiliate-label">Set your affiliate link</strong></div>
+      </div>
+    </header>
+
+    <section class="card">
+      <form id="addForm">
+        <input id="match" placeholder="Match (e.g., Team A vs Team B)" required>
+        <input id="market" placeholder="Market (e.g., 1X2)" required>
+        <input id="odds" placeholder="Odds (e.g., 2.15)" required>
+        <input id="note" placeholder="Optional note" >
+        <button id="addBtn" type="submit" style="grid-column:span4;margin-top:6px">Add odds</button>
+      </form>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input id="affiliate" placeholder="AFFILIATE_BASE_URL (paste your affiliate link)" style="flex:1" />
+        <button id="saveAffiliate" class="small">Save</button>
+        <button id="clearAll" class="small export">Clear all</button>
+        <button id="exportCSV" class="small export">Export CSV</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong>Odds list</strong>
+        <div class="meta">Stored locally (browser). Click an affiliate button to send users to the bookmaker.</div>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+
+    <footer>
+      <div>Monetization tips: 1) Add bookmaker affiliate links. 2) Use a paid Telegram/WhatsApp VIP channel for premium tips. 3) Sell subscription picks or accept tips/donations. 4) Consider inserting Google AdSense (requires policy compliance). Always check local law before promoting gambling.</div>
+    </footer>
+  </div>
+
+  <script>
+    const AFFILIATE_KEY = 'ods_aff_link';
+    const el = id => document.getElementById(id);
+    const listEl = el('list');
+    const affiliateInput = el('affiliate');
+    const affiliateLabel = el('affiliate-label');
+
+    function loadAffiliate(){const v = localStorage.getItem(AFFILIATE_KEY) || ''; affiliateInput.value = v; affiliateLabel.textContent = v ? v.replace(/^https?:\/\//,'') : 'Not set';}
+    loadAffiliate();
+    function saveAffiliate(){localStorage.setItem(AFFILIATE_KEY, affiliateInput.value.trim()); loadAffiliate(); alert('Affiliate link saved locally.');}
+    el('saveAffiliate').addEventListener('click', saveAffiliate);
+    function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+    function getData(){try { return JSON.parse(localStorage.getItem('odds_data')||'[]') } catch(e){return []}}
+    function setData(d){ localStorage.setItem('odds_data', JSON.stringify(d)) }
+    function render(){const items = getData(); listEl.innerHTML = ''; if(!items.length){ listEl.innerHTML = '<div class="meta" style="padding:12px">No odds yet — add your first entry above.</div>'; return } items.reverse().forEach(item => { const row = document.createElement('div'); row.className='row'; row.innerHTML = `<div><div style="font-weight:700">${escapeHtml(item.match)}</div><div class="meta">${escapeHtml(item.market)} • ${escapeHtml(item.odds)} ${item.note? '• '+escapeHtml(item.note):''}</div></div><div class="actions"><a class="small" target="_blank" rel="noopener noreferrer" href="${affiliateUrlFor(item)}">Open affiliate</a><button class="small export" onclick='copyOdds("${item.id}")'>Copy</button><button class="small" onclick='deleteOdds("${item.id}")'>Delete</button></div>`; listEl.appendChild(row);})}
+    function affiliateUrlFor(item){const base = localStorage.getItem(AFFILIATE_KEY)||''; if(!base) return '#'; const u = new URL(base, window.location.origin); u.searchParams.set('r', item.match+'|'+item.market+'|'+item.odds); u.searchParams.set('tid', item.id); return u.toString();}
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[m]}) }
+    el('addForm').addEventListener('submit', function(e){e.preventDefault(); const match = el('match').value.trim(); const market = el('market').value.trim(); const odds = el('odds').value.trim(); const note = el('note').value.trim(); if(!match||!market||!odds){ alert('Please fill match, market and odds.'); return } const items = getData(); items.push({id:uid(), match, market, odds, note, created:Date.now()}); setData(items); el('addForm').reset(); render();})
+    function deleteOdds(id){const items = getData().filter(i=>i.id!==id); setData(items); render();}
+    function copyOdds(id){const item = getData().find(i=>i.id===id); if(!item) return; const text = `${item.match} — ${item.market} — ${item.odds}`; navigator.clipboard && navigator.clipboard.writeText(text).then(()=>alert('Copied to clipboard'))}
+    el('clearAll').addEventListener('click', ()=>{ if(confirm('Clear all stored odds?')){ localStorage.removeItem('odds_data'); render(); } });
+    el('exportCSV').addEventListener('click', ()=>{ const items = getData(); if(!items.length){ alert('No data to export'); return } const rows = [['id','match','market','odds','note','created']].concat(items.map(i=>[i.id,i.match,i.market,i.odds,i.note,new Date(i.created).toISOString()])); const csv = rows.map(r=>r.map(cell=>'"'+String(cell).replace(/"/g,'""')+'"').join(',')).join('\n'); const blob = new Blob([csv],{type:'text/csv'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='odds_export.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); });
+    window.deleteOdds = deleteOdds; window.copyOdds = copyOdds;
+  </script>
+</body>
+</html>
